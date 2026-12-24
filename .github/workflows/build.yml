@@ -1,0 +1,46 @@
+name: Build kuralix-web images
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"      # every Monday: rebuild for security patches
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: php8.5, base: "php:8.5-fpm-bookworm" }
+          - { tag: php8.4, base: "php:8.4-fpm-bookworm" }
+          - { tag: php8.3, base: "php:8.3-fpm-bookworm" }
+          - { tag: php8.2, base: "php:8.2-fpm-bookworm" }
+          - { tag: php8.1, base: "php:8.1-fpm-bookworm" }
+          - { tag: php8.0, base: "php:8.0-fpm-bullseye" }
+          - { tag: php7.4, base: "php:7.4-fpm-bullseye" }
+          - { tag: nginx,  base: "debian:bookworm-slim" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: BASE_IMAGE=${{ matrix.base }}
+          tags: ghcr.io/786kurulus/kuralix-web:${{ matrix.tag }}
+          cache-from: type=gha,scope=${{ matrix.tag }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.tag }}
